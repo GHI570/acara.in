@@ -236,6 +236,13 @@ test('MVP end-to-end flow', async (t) => {
     assert.equal(ordAgain.status, 200);
     assert.equal(ordAgain.json.order.order_number, orderNumber); // pending order reused
 
+    const payStatus = await req('/api/payments/status', { cookie: cookieA });
+    assert.equal(payStatus.status, 200);
+    assert.equal(payStatus.json.gateway.mode, 'mock-demo');
+    assert.equal(payStatus.json.gateway.active, true);
+    assert.equal(payStatus.json.premiumPrice, 39000);
+    assert.equal(payStatus.json.vipPrice, 99000);
+
     /* ---- webhook security: forged signature, then wrong amount ---- */
     const forged = settlementFor(orderNumber, 'mock-tx-main');
     forged.signature_key = 'deadbeef';

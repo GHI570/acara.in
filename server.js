@@ -639,6 +639,24 @@ function paymentProvider() {
   if (name === 'midtrans') return PAYMENT_PROVIDERS.midtrans;
   return PAYMENT_PROVIDERS.mock;
 }
+/* Gateway status for the post-login payment settings page. Active means
+   order creation can actually reach a provider: mock demo, Midtrans
+   sandbox, or Midtrans production. Unconfigured Midtrans fails closed. */
+function paymentStatus() {
+  const provider = paymentProvider();
+  if (provider.name === 'mock') {
+    return { provider: 'mock', active: true, configured: true, mode: 'mock-demo', label: 'Aktif, mode demo (mock), tanpa pembayaran uang asli' };
+  }
+  if (!process.env.MIDTRANS_SERVER_KEY) {
+    return { provider: 'midtrans', active: false, configured: false, mode: 'unconfigured', label: 'Belum dikonfigurasi, MIDTRANS_SERVER_KEY kosong' };
+  }
+  const live = process.env.MIDTRANS_IS_PRODUCTION === '1';
+  return {
+    provider: 'midtrans', active: true, configured: true,
+    mode: live ? 'midtrans-production' : 'midtrans-sandbox',
+    label: live ? 'Aktif, Midtrans production (uang asli)' : 'Aktif, Midtrans sandbox (uji, tanpa uang asli)',
+  };
+}
 function verifyWebhookSignature(providerName, body) {
   const secret = providerName === 'mock' ? mockSecret() : (process.env.MIDTRANS_SERVER_KEY || '');
   if (!secret) return false;
@@ -1128,6 +1146,10 @@ async function handleApi(req, res, url) {
     }
 
     /* ---- monetization (PAYMENT.md): entitlements, orders, export, refund ---- */
+    if (p === '/api/payments/status' && req.method === 'GET') {
+      return sendJson(res, 200, { gateway: paymentStatus(), premiumPrice: PREMIUM_PRICE, vipPrice: VIP_PRICE });
+    }
+
     if (p === '/api/me/entitlements' && req.method === 'GET') {
       return sendJson(res, 200, {
         entitlements: {

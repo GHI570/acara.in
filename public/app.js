@@ -1526,12 +1526,58 @@ function viewSettings() {
       </div>
     </div>
     <div class="card settings-card" style="margin-top:24px">
+      <h2>Pembayaran Premium</h2><p class="sub">Status gateway pembayaran akunmu dan upgrade Premium atau VIP per acara. Pembayaran diproses Midtrans (QRIS, virtual account, e-wallet), dan status hanya berlaku setelah terkonfirmasi server.</p>
+      <div id="pay-status"><p style="color:var(--secondary)">Memuat status pembayaran…</p></div>
+      <div class="form-alert" id="pay-alert"></div>
+      <div id="pay-events" style="margin-top:8px"></div>
+    </div>
+    <div class="card settings-card" style="margin-top:24px">
       <h2>Riwayat Transaksi</h2><p class="sub">Status pembayaran selalu dari konfirmasi server penyedia pembayaran (Midtrans), bukan dari halaman redirect.</p>
       <div id="tx-list"><p style="color:var(--secondary)">Memuat transaksi…</p></div>
     </div>`;
   return {
     html: dashShell('settings', content),
     mount() {
+      (async () => {
+        const statusBox = $('#pay-status');
+        const eventsBox = $('#pay-events');
+        if (!statusBox || !eventsBox) return;
+        try {
+          const [st, evRes] = await Promise.all([api('/api/payments/status'), api('/api/events')]);
+          const g = st.gateway;
+          const badgeCls = !g.active ? 'badge-danger' : (g.mode === 'midtrans-production' ? 'badge-success' : 'badge-warning');
+          statusBox.innerHTML = `<div class="txn-row" style="border-bottom:0;padding-top:0">
+            <span><strong>Gateway pembayaran</strong><span class="guest-sub" style="display:block">${esc(g.label)} · Premium ${fmtIDR(st.premiumPrice)}/acara · VIP ${fmtIDR(st.vipPrice)}/acara</span></span>
+            <span class="badge ${badgeCls}">${g.active ? 'Aktif' : 'Belum aktif'}</span></div>`;
+          const events = evRes.events || [];
+          eventsBox.innerHTML = events.length ? events.map((ev) => {
+            const plan = ev.entitlements?.plan || 'free';
+            const planBadge = plan === 'vip' ? '<span class="badge badge-vip">VIP</span>' : (plan === 'premium' ? '<span class="badge badge-info">Premium</span>' : '<span class="badge">Gratis</span>');
+            const actions = plan === 'vip'
+              ? '<span class="guest-sub">VIP aktif</span>'
+              : `${plan === 'free' ? `<button type="button" class="btn btn-primary btn-sm" data-pay-tier="premium" data-event-id="${ev.id}">Upgrade Premium</button>` : ''}
+                 <button type="button" class="btn btn-secondary btn-sm" data-pay-tier="vip" data-event-id="${ev.id}">Upgrade VIP</button>`;
+            return `<div class="txn-row"><span><strong>${esc(ev.name)}</strong><span class="guest-sub" style="display:block">${esc(fmtShort(ev.event_date))} · ${esc(ev.template_id)}</span></span>${planBadge}<span style="display:flex;gap:8px;flex-wrap:wrap">${actions}</span></div>`;
+          }).join('') : '<p style="color:var(--secondary)">Belum ada acara. Buat acara dulu, lalu upgrade dari sini.</p>';
+          eventsBox.querySelectorAll('[data-pay-tier]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const box = $('#pay-alert'); if (box) box.innerHTML = '';
+              btn.disabled = true;
+              try {
+                const res = await api(`/api/events/${btn.dataset.eventId}/orders/${btn.dataset.payTier}`, { method: 'POST', body: {} });
+                if (!res.payment_url) throw new Error('URL pembayaran tidak tersedia dari penyedia pembayaran.');
+                location.href = res.payment_url;
+              } catch (err2) {
+                const alertBox = $('#pay-alert');
+                if (alertBox) alertBox.innerHTML = `<div class="alert alert-error" role="alert">${esc(err2.message)}</div>`;
+                btn.disabled = false;
+              }
+            });
+          });
+        } catch (err2) {
+          statusBox.innerHTML = `<p style="color:var(--danger)">${esc(err2.message)}</p>`;
+        }
+      })();
       (async () => {
         const box = $('#tx-list');
         if (!box) return;
