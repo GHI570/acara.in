@@ -7,6 +7,16 @@ const { server } = require('../server.js');
 
 module.exports = (req, res) => {
   const origUrl = req.url;
+  if (req.headers['x-acara-debug-path']) {
+    const picked = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (k.startsWith('x-vercel') || k === 'x-matched-path' || k === 'x-forwarded-uri' || k === 'x-forwarded-host') picked[k] = v;
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ url: req.url, query: req.query || null, picked }));
+    return;
+  }
   try {
     const u = new URL(req.url, 'http://localhost');
     if (u.pathname === '/api/index.js' || u.pathname.startsWith('/api/index.js/')) {
