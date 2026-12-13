@@ -1309,4 +1309,10 @@ if (require.main === module) {
   server.listen(PORT, HOST, () =>
     console.log(`Acara.in berjalan di http://${HOST}:${PORT} (DB: ${DB_PATH})`));
 }
-module.exports = { server, db, TEMPLATES };
+/* Export the http.Server itself (with named props for tests/local require)
+   so Vercel's Node entrypoint detection can invoke it directly if it picks
+   server.js as the entrypoint instead of api/index.js. */
+server.server = server;
+server.db = db;
+server.TEMPLATES = TEMPLATES;
+module.exports = server;
