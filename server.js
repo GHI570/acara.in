@@ -1274,6 +1274,21 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   const url = new URL(req.url, 'http://localhost');
+  /* Vercel invokes this file directly as its entrypoint with the rewritten
+     destination path (/api/index.js/<original> or /api/index.js?__path=...),
+     bypassing the api/index.js wrapper. Normalize here so every routing
+     decision below sees the original public path. */
+  if (url.pathname === '/api/index.js' || url.pathname.startsWith('/api/index.js/')) {
+    const rest = url.pathname.slice('/api/index.js'.length);
+    if (rest && rest !== '/') {
+      url.pathname = rest;
+    } else {
+      const p = url.searchParams.get('__path')
+        || req.headers['x-matched-path']
+        || req.headers['x-vercel-original-path'] || '';
+      url.pathname = '/' + String(p).replace(/^\/+/, '');
+    }
+  }
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
 
     const staticMatch = /^\/(styles\.css|app\.js|favicon\.ico)$/.exec(url.pathname);
