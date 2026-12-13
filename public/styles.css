@@ -617,6 +617,20 @@ tbody tr:hover { background: #fdfcfa; }
   .empty-row td::before { content: none; }
 }
 
+/* Landing hero preview is a bounded box, not a full-height stack: the
+   preview scrolls inside it so the hero stays one screenful on phones. */
+#hero-preview { height: 340px; overflow-y: auto; }
+#hero-preview img.cover { height: 170px; }
+@media (max-width: 760px) {
+  #hero-preview { height: 260px; }
+  #hero-preview img.cover { height: 130px; }
+  .tpl-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  .tpl-tab { flex: 0 0 auto; white-space: nowrap; }
+  .hero-grid > * { min-width: 0; }
+  .tpl-tabs { max-width: 100%; }
+  .hero-ctas { flex-direction: column; }
+}
+
 /* ---------- responsive (DESIGN §14) ---------- */
 @media (max-width: 1080px) {
   .features-grid { grid-template-columns: repeat(2, 1fr); }

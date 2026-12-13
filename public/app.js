@@ -53,7 +53,6 @@ const TEMPLATES_FALLBACK = [
   { id: 'luxury-noir', name: 'Luxury Noir', category: 'VIP · Fashion editorial', tier: 'vip', description: 'Desain VIP: hitam-putih kontras tinggi ala editorial fashion, foto grayscale, dan tipografi raksasa.', ideal_for: 'Gala, launching brand, acara formal eksklusif' },
 ];
 let TEMPLATES = TEMPLATES_FALLBACK;
-const DEMO_SLUGS = { elegant: 'pernikahan-dian-raka', minimalist: 'wisuda-seminar-karier-2026', modern: 'ulang-tahun-nadia' };
 const SAMPLE_EVENT = {
   name: 'Pernikahan Dian & Raka', slug: 'pernikahan-dian-raka', event_type: 'wedding', event_type_label: 'Pernikahan',
   description: 'Dengan penuh sukacita, kami mengundang Bapak/Ibu/Saudara/i untuk hadir dan memberikan doa restu pada hari istimewa kami.',
@@ -286,9 +285,7 @@ function templateCard(tpl, { authed = false } = {}) {
       <p>${esc(tpl.description)}</p>
       <p class="tpl-ideal">Ideal untuk: ${esc(tpl.ideal_for)}</p>
       <div class="tpl-actions">
-        ${DEMO_SLUGS[tpl.id]
-          ? `<a class="btn btn-secondary btn-sm" href="/e/${DEMO_SLUGS[tpl.id]}" target="_blank" rel="noopener">${icon('eye', 15)} Lihat contoh</a>`
-          : `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-template" data-template="${tpl.id}">${icon('eye', 15)} Lihat contoh</button>`}
+        <button type="button" class="btn btn-secondary btn-sm" data-action="preview-template" data-template="${tpl.id}">${icon('eye', 15)} Lihat contoh</button>
         <a class="btn btn-primary btn-sm" href="${createHref}">Gunakan template</a>
       </div>
     </div>
