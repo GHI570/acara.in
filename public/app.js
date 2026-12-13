@@ -167,7 +167,7 @@ function publicNav(active = '') {
     ? `<a href="/dashboard" class="btn btn-ghost btn-sm">${esc(me.name.split(' ')[0])}</a>
        <a href="/dashboard/events/create" class="btn btn-primary btn-sm">${icon('plus', 16)} Buat Acara</a>`
     : `<a href="/login" class="btn btn-ghost btn-sm">Masuk</a>
-       <a href="/register" class="btn btn-primary btn-sm">Buat Acara Gratis</a>`;
+       <a href="/register" class="btn btn-primary btn-sm"><span class="nav-cta-long">Buat Acara Gratis</span><span class="nav-cta-short">Buat Acara</span></a>`;
   return `<header class="public-nav"><div class="container public-nav-inner">
     <a class="logo" href="/">Acara<span class="dot">.</span>in</a>
     <nav class="nav-links" aria-label="Navigasi utama">

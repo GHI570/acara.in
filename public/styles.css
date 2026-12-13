@@ -133,6 +133,7 @@ input[type="search"] { padding-left: 38px; }
 .nav-links a { text-decoration: none; font-weight: 500; color: var(--secondary); font-size: 14px; }
 .nav-links a:hover { color: var(--primary); }
 .nav-actions { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
+.nav-cta-short { display: none; }
 .footer { border-top: 1px solid var(--border); margin-top: 80px; padding: 40px 0 48px; color: var(--secondary); }
 .footer-inner { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: space-between; }
 .footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
@@ -628,6 +629,8 @@ tbody tr:hover { background: #fdfcfa; }
   .tpl-tab { flex: 0 0 auto; white-space: nowrap; }
   .hero-grid > * { min-width: 0; }
   .tpl-tabs { max-width: 100%; }
+  .nav-cta-long { display: none; }
+  .nav-cta-short { display: inline; }
   .hero-ctas { flex-direction: column; }
 }
 
@@ -675,7 +678,7 @@ tbody tr:hover { background: #fdfcfa; }
   .tpl-pick { grid-template-columns: 1fr; }
   .tpl-minimalist .spec-row { grid-template-columns: 1fr; gap: 4px; }
   .rsvp-card, .auth-card, .wizard-panel, .price-card, .modal { padding: 24px 20px; }
-  .hero-ctas .btn { flex: 1; }
+  .hero-ctas .btn { flex: 0 0 auto; align-self: flex-start; height: 54px; min-width: 230px; max-width: 100%; font-size: 15px; }
   .nav-actions .btn-ghost { display: none; }
   .event-row .e-actions { width: 100%; }
   .cd-cell { min-width: 64px; }
