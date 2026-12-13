@@ -1,0 +1,25 @@
+# Secrets & local data — NEVER commit these (contains password hashes + guest PII)
+.env
+.env.*
+!.env.example
+data.db
+data.db-*
+*.db-wal
+*.db-shm
+
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Logs & OS/editor noise
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Internal project documents stay local only
+/DESIGN.md
+/PAYMENT.md
+/PRD.md
+/README.md

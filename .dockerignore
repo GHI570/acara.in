@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+data.db
+data.db-*
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.log
+test
+README.md
+PRD.md
+DESIGN.md

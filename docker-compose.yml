@@ -1,0 +1,27 @@
+services:
+  acara:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      DATA_DB: /data/data.db
+      # Set these when a trusted reverse proxy (Caddy/nginx/Traefik di host) terminates HTTPS:
+      COOKIE_SECURE: "1"
+      TRUST_PROXY: "1"
+      # Pembayaran Midtrans (isi di host env / .env compose; kosong = upgrade menjawab 503):
+      PAYMENT_PROVIDER: midtrans
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-0}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADSENSE_CLIENT_ID: ${ADSENSE_CLIENT_ID:-}
+      ADSENSE_SLOT_ID: ${ADSENSE_SLOT_ID:-}
+    ports:
+      # Loopback only on the host — expose publicly via the HTTPS reverse proxy,
+      # never directly (the app itself serves plain HTTP).
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - acara-data:/data
+
+volumes:
+  acara-data:
