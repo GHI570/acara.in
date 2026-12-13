@@ -96,7 +96,13 @@ const COVER_GRAD = 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1
 const COVER_PARTY = 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=1600&q=70';
 
 /* ---------------- database ---------------- */
-const db = new DatabaseSync(DB_PATH);
+let db;
+try {
+  db = new DatabaseSync(DB_PATH);
+} catch (e) {
+  console.error('Gagal membuka database di ' + DB_PATH + ', fallback ke in-memory:', e.message);
+  db = new DatabaseSync(':memory:');
+}
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
@@ -303,8 +309,12 @@ function seedDemo() {
   db.prepare(`INSERT INTO event_entitlements (event_id,plan,status,order_id,starts_at,expires_at)
     VALUES (?,'premium','active',?, ?,NULL)`).run(e3, demoOrderId, ts(10));
 }
-seedDemo();
-db.prepare("INSERT OR IGNORE INTO advertising_config (provider,placement_key,is_enabled,allowed_plans) VALUES ('adsense','public_event_footer',0,'free')").run();
+try {
+  seedDemo();
+  db.prepare("INSERT OR IGNORE INTO advertising_config (provider,placement_key,is_enabled,allowed_plans) VALUES ('adsense','public_event_footer',0,'free')").run();
+} catch (e) {
+  console.error('Seed awal gagal, aplikasi tetap jalan dengan database kosong:', e.message);
+}
 
 /* ---------------- helpers ---------------- */
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -1254,6 +1264,7 @@ function buildCsp() {
 }
 
 const server = http.createServer(async (req, res) => {
+  try {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -1263,7 +1274,6 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   const url = new URL(req.url, 'http://localhost');
-  try {
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
 
     const staticMatch = /^\/(styles\.css|app\.js|favicon\.ico)$/.exec(url.pathname);

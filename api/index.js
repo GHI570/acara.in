@@ -12,5 +12,14 @@ module.exports = (req, res) => {
       req.url = '/' + u.searchParams.get('__path');
     }
   } catch { /* keep the original url */ }
-  server.emit('request', req, res);
+  try {
+    server.emit('request', req, res);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'Terjadi kesalahan pada server.' }));
+    }
+  }
 };
