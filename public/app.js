@@ -1394,13 +1394,13 @@ async function viewGuests(id) {
           $('#guest-count-note').textContent = `${guests.length} tamu ditampilkan`;
           $('#guest-tbody').innerHTML = guests.length ? guests.map((g) => `<tr>
             <td><span class="guest-name">${esc(g.name)}</span>${g.message ? `<div class="guest-sub">“${esc(g.message.slice(0, 60))}”</div>` : ''}</td>
-            <td>${g.whatsapp_number ? esc(g.whatsapp_number) : '<span class="guest-sub">-</span>'}</td>
-            <td>${attendanceBadge(g.attendance_status)}</td>
-            <td>${g.guest_count}</td>
-            <td>${g.checkin_status === 'checked_in'
+            <td data-label="Kontak">${g.whatsapp_number ? esc(g.whatsapp_number) : '<span class="guest-sub">-</span>'}</td>
+            <td data-label="RSVP">${attendanceBadge(g.attendance_status)}</td>
+            <td data-label="Jml. Tamu">${g.guest_count}</td>
+            <td data-label="Check-in">${g.checkin_status === 'checked_in'
               ? '<span class="badge badge-success">Sudah check-in</span>'
               : '<span class="badge">Belum</span>'}</td>
-            <td><div class="row-actions">
+            <td data-label="Aksi"><div class="row-actions">
               ${g.attendance_status === 'attending' && g.checkin_status !== 'checked_in'
                 ? (premium
                   ? `<button type="button" class="btn btn-secondary btn-sm" data-action="guest-checkin" data-id="${g.id}">${icon('qr', 15)} Check-in</button>`
