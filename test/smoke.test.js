@@ -573,6 +573,9 @@ test('MVP end-to-end flow', async (t) => {
       const rewritten = await fetch(vbase + '/api/index.js?__path=e/pernikahan-dian-raka');
       assert.equal(rewritten.status, 200);
       assert.match(await rewritten.text(), /Pernikahan Dian/);
+      const segmented = await fetch(vbase + '/api/index.js/api/health');
+      assert.equal(segmented.status, 200);
+      assert.deepEqual(await segmented.json(), { ok: true });
       const cfg = await (await fetch(vbase + '/api/config')).json();
       assert.equal(cfg.demoSeeded, true);
       const login = await fetch(vbase + '/api/auth/login', {

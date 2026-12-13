@@ -8,17 +8,23 @@ const { server } = require('../server.js');
 module.exports = (req, res) => {
   try {
     const u = new URL(req.url, 'http://localhost');
-    if (u.pathname === '/api/index.js') {
-      /* Vercel may carry the rewrite query in req.query instead of req.url,
-         and filesystem routing for /api/* can drop it entirely, so check
-         every carrier before giving up on reconstruction. */
-      const fromQuery = req.query && typeof req.query.__path === 'string'
-        ? req.query.__path
-        : (Array.isArray(req.query && req.query.__path) ? String(req.query.__path[0] || '') : null);
-      const fromHeader = req.headers['x-vercel-original-path'] || null;
-      const p = fromQuery !== null ? fromQuery
-        : (u.searchParams.has('__path') ? u.searchParams.get('__path') : fromHeader);
-      if (p !== null) req.url = '/' + p;
+    if (u.pathname === '/api/index.js' || u.pathname.startsWith('/api/index.js/')) {
+      /* The rewrite carries the original path as a path segment after the
+         function name (/api/index.js/pricing), because Vercel does not
+         forward rewrite query strings to the function. Query and header
+         carriers are kept as fallbacks for direct invocations. */
+      const rest = u.pathname.slice('/api/index.js'.length);
+      if (rest && rest !== '/') {
+        req.url = rest + u.search;
+      } else {
+        const fromQuery = req.query && typeof req.query.__path === 'string'
+          ? req.query.__path
+          : (Array.isArray(req.query && req.query.__path) ? String(req.query.__path[0] || '') : null);
+        const fromHeader = req.headers['x-vercel-original-path'] || null;
+        const p = fromQuery !== null ? fromQuery
+          : (u.searchParams.has('__path') ? u.searchParams.get('__path') : fromHeader);
+        req.url = '/' + (p || '') + u.search;
+      }
     }
   } catch { /* keep the original url */ }
   try {
