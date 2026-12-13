@@ -103,7 +103,7 @@ try {
   console.error('Gagal membuka database di ' + DB_PATH + ', fallback ke in-memory:', e.message);
   db = new DatabaseSync(':memory:');
 }
-db.exec(`
+const SCHEMA_SQL = `
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS users (
@@ -214,7 +214,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
   CREATE INDEX IF NOT EXISTS idx_orders_event ON orders(event_id);
   CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
-`);
+`;
+function initSchemaDb(database) { database.exec(SCHEMA_SQL); }
+initSchemaDb(db);
+let dbBornEmpty = false;
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -309,6 +312,7 @@ function seedDemo() {
   db.prepare(`INSERT INTO event_entitlements (event_id,plan,status,order_id,starts_at,expires_at)
     VALUES (?,'premium','active',?, ?,NULL)`).run(e3, demoOrderId, ts(10));
 }
+try { dbBornEmpty = db.prepare('SELECT COUNT(*) c FROM users').get().c === 0; } catch { dbBornEmpty = false; }
 try {
   seedDemo();
   db.prepare("INSERT OR IGNORE INTO advertising_config (provider,placement_key,is_enabled,allowed_plans) VALUES ('adsense','public_event_footer',0,'free')").run();
@@ -484,6 +488,87 @@ function advertisingConfig() {
 function isAdmin(user) {
   const list = String(process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   return !!user && list.includes(String(user.email || '').toLowerCase());
+}
+
+/* Ephemeral-instance backup (Vercel demo path): snapshot the SQLite file to
+   a private GitHub repo as backups/latest.db after mutations, and restore
+   it on the first request of a fresh instance. Enabled only when both
+   BACKUP_GITHUB_TOKEN and BACKUP_REPO (owner/repo) are set. The token must
+   be fine-grained with Contents read/write on the backup repo only.
+   GitHub's Contents API caps one file at 1MB, so this is a demo-scale
+   safety net, not a production database strategy. */
+let backupSha = null;
+let backupLastAt = 0;
+let backupRestoreAttempted = false;
+let backupNextRestoreAt = 0;
+function backupConfig() {
+  const token = process.env.BACKUP_GITHUB_TOKEN || '';
+  const repo = process.env.BACKUP_REPO || '';
+  if (!token || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return null;
+  return { token, repo };
+}
+function backupHeaders(token) {
+  return {
+    Authorization: 'Bearer ' + token,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'acara-in-backup',
+  };
+}
+async function snapshotBackup() {
+  const cfg = backupConfig();
+  if (!cfg) return;
+  try {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* in-memory db */ }
+    const data = fs.readFileSync(DB_PATH);
+    const body = { message: 'backup ' + new Date().toISOString(), content: data.toString('base64') };
+    if (backupSha) body.sha = backupSha;
+    const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/backups/latest.db`, {
+      method: 'PUT', headers: { ...backupHeaders(cfg.token), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error('GitHub backup PUT ' + res.status);
+    const j = await res.json().catch(() => ({}));
+    if (j.content && j.content.sha) backupSha = j.content.sha;
+    backupLastAt = Date.now();
+  } catch (e) {
+    console.error('Backup snapshot gagal:', e.message);
+  }
+}
+async function ensureRestored() {
+  if (backupRestoreAttempted || !dbBornEmpty || DB_PATH === ':memory:') return;
+  if (Date.now() < backupNextRestoreAt) return;
+  const cfg = backupConfig();
+  if (!cfg) return;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/backups/latest.db`, {
+      headers: backupHeaders(cfg.token),
+    });
+    if (res.status === 404) { backupNextRestoreAt = Date.now() + 1000; return; }
+    if (!res.ok) throw new Error('GitHub backup GET ' + res.status);
+    const j = await res.json();
+    const buf = Buffer.from(String(j.content || '').replace(/\n/g, ''), 'base64');
+    if (!buf.length || buf.length > 5 * 1024 * 1024) return;
+    try { db.close(); } catch { /* already closed */ }
+    for (const suffix of ['', '-wal', '-shm']) {
+      try { fs.rmSync(DB_PATH + suffix, { force: true }); } catch { /* ignore */ }
+    }
+    fs.writeFileSync(DB_PATH, buf);
+    db = new DatabaseSync(DB_PATH);
+    initSchemaDb(db);
+    backupSha = j.sha || null;
+    backupLastAt = Date.now();
+    backupRestoreAttempted = true;
+    console.log('Database dipulihkan dari backup GitHub, ukuran ' + buf.length + ' bytes');
+  } catch (e) {
+    backupNextRestoreAt = Date.now() + 1000;
+    console.error('Restore backup gagal, tetap pakai database lokal:', e.message);
+    try {
+      db = new DatabaseSync(DB_PATH);
+      initSchemaDb(db);
+    } catch {
+      try { db = new DatabaseSync(':memory:'); initSchemaDb(db); } catch { /* fatal, request handler will 500 */ }
+    }
+  }
 }
 
 /* Provider-independent payment layer (PAYMENT.md §5.2):
@@ -1289,6 +1374,11 @@ const server = http.createServer(async (req, res) => {
       url.pathname = '/' + String(p).replace(/^\/+/, '');
     }
   }
+  await ensureRestored();
+  if (!['GET', 'HEAD'].includes(req.method) && backupConfig()) {
+    if (Date.now() - backupLastAt > 30000) await snapshotBackup();
+    res.on('finish', () => { snapshotBackup(); });
+  }
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
 
     const staticMatch = /^\/(styles\.css|app\.js|favicon\.ico)$/.exec(url.pathname);
@@ -1328,6 +1418,6 @@ if (require.main === module) {
    so Vercel's Node entrypoint detection can invoke it directly if it picks
    server.js as the entrypoint instead of api/index.js. */
 server.server = server;
-server.db = db;
+Object.defineProperty(server, 'db', { get: () => db, configurable: true });
 server.TEMPLATES = TEMPLATES;
 module.exports = server;

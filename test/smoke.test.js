@@ -23,7 +23,7 @@ before(async () => {
 });
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
-  try { db.close(); } catch { /* already closed */ }
+  try { (server.db || db).close(); } catch { /* already closed */ }
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -591,6 +591,46 @@ test('MVP end-to-end flow', async (t) => {
       assert.match((await ord.json()).payment_url, /^\/mock-pay\//);
     } finally {
       child.kill();
+    }
+  });
+
+  await t.test('backup/restore cycle via GitHub contents stub', async () => {
+    const realFetch = globalThis.fetch;
+    let stored = null;
+    let storedSha = null;
+    process.env.BACKUP_GITHUB_TOKEN = 'test-token';
+    process.env.BACKUP_REPO = 'octo/acara-backup';
+    globalThis.fetch = async (url, init = {}) => {
+      const u = String(url);
+      if (u.startsWith('https://api.github.com/repos/octo/acara-backup/contents/backups/latest.db')) {
+        if ((init.method || 'GET') === 'PUT') {
+          const body = JSON.parse(init.body);
+          stored = Buffer.from(body.content, 'base64');
+          storedSha = 'sha-' + stored.length;
+          return new Response(JSON.stringify({ content: { sha: storedSha } }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (!stored) return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ sha: storedSha, content: stored.toString('base64') }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return realFetch(url, init);
+    };
+    try {
+      const reg = await req('/api/auth/register', {
+        method: 'POST', body: { name: 'Backup User', email: 'backup@test.id', password: 'password-backup' },
+      });
+      assert.equal(reg.status, 201);
+      await new Promise((r) => setTimeout(r, 900));
+      assert.ok(stored && stored.includes('backup@test.id'), 'snapshot should contain the new user');
+      db.prepare('DELETE FROM users WHERE email = ?').run('backup@test.id');
+      await new Promise((r) => setTimeout(r, 1200));
+      const login = await req('/api/auth/login', {
+        method: 'POST', body: { email: 'backup@test.id', password: 'password-backup' },
+      });
+      assert.equal(login.status, 200); // restored from backup before routing this request
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.BACKUP_GITHUB_TOKEN;
+      delete process.env.BACKUP_REPO;
     }
   });
 });
